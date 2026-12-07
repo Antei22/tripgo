@@ -172,3 +172,81 @@ func (mr *MockpingerMockRecorder) Ping(arg0 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Ping", reflect.TypeOf((*Mockpinger)(nil).Ping), arg0)
 }
+
+// MockcreatePositionService is a mock of createPositionService interface.
+type MockcreatePositionService struct {
+	ctrl     *gomock.Controller
+	recorder *MockcreatePositionServiceMockRecorder
+	isgomock struct{}
+}
+
+// MockcreatePositionServiceMockRecorder is the mock recorder for MockcreatePositionService.
+type MockcreatePositionServiceMockRecorder struct {
+	mock *MockcreatePositionService
+}
+
+// NewMockcreatePositionService creates a new mock instance.
+func NewMockcreatePositionService(ctrl *gomock.Controller) *MockcreatePositionService {
+	mock := &MockcreatePositionService{ctrl: ctrl}
+	mock.recorder = &MockcreatePositionServiceMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockcreatePositionService) EXPECT() *MockcreatePositionServiceMockRecorder {
+	return m.recorder
+}
+
+// Create mocks base method.
+func (m *MockcreatePositionService) Create(arg0 context.Context, arg1 trip.PositionInput) (trip.Position, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Create", arg0, arg1)
+	ret0, _ := ret[0].(trip.Position)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockcreatePositionServiceMockRecorder) Create(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockcreatePositionService)(nil).Create), arg0, arg1)
+}
+
+// MocklistPositionsService is a mock of listPositionsService interface.
+type MocklistPositionsService struct {
+	ctrl     *gomock.Controller
+	recorder *MocklistPositionsServiceMockRecorder
+	isgomock struct{}
+}
+
+// MocklistPositionsServiceMockRecorder is the mock recorder for MocklistPositionsService.
+type MocklistPositionsServiceMockRecorder struct {
+	mock *MocklistPositionsService
+}
+
+// NewMocklistPositionsService creates a new mock instance.
+func NewMocklistPositionsService(ctrl *gomock.Controller) *MocklistPositionsService {
+	mock := &MocklistPositionsService{ctrl: ctrl}
+	mock.recorder = &MocklistPositionsServiceMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MocklistPositionsService) EXPECT() *MocklistPositionsServiceMockRecorder {
+	return m.recorder
+}
+
+// List mocks base method.
+func (m *MocklistPositionsService) List(arg0 context.Context, arg1 uuid.UUID) ([]trip.Position, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List", arg0, arg1)
+	ret0, _ := ret[0].([]trip.Position)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// List indicates an expected call of List.
+func (mr *MocklistPositionsServiceMockRecorder) List(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MocklistPositionsService)(nil).List), arg0, arg1)
+}

@@ -17,11 +17,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error(
-			"service stopped with error",
-			"error",
-			err,
-		)
+		slog.Error("service stopped with error", "error", err)
 		os.Exit(1)
 	}
 }
@@ -31,93 +27,45 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
-
-	// 2. Настраиваем JSON-логи.
-	logger, shutdownTelemetry, err := telemetry.Setup(context.Background(), cfg.LogLevel)
+	// Signals initiate shutdown; they do not cancel the workers before draining.
+	lifeCtx, cancelLife := context.WithCancel(context.Background())
+	defer cancelLife()
+	logger, closeTelemetry, err := telemetry.Setup(lifeCtx, cfg.LogLevel)
 	if err != nil {
 		return fmt.Errorf("setup telemetry: %w", err)
 	}
-	var closePool func()
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
-		defer cancel()
-		if err := shutdownTelemetry(ctx); err != nil {
-			logger.Error("telemetry shutdown failed", "error", err)
-		}
-		if closePool != nil {
-			closePool()
-		}
-	}()
-
-	appCtx, stop := signal.NotifyContext(
-		context.Background(),
-		os.Interrupt,
-		syscall.SIGTERM,
-	)
-	defer stop()
-
-	server, pool, err := container.New(appCtx, cfg, logger)
+	app, err := container.New(lifeCtx, cfg, logger)
 	if err != nil {
-		return fmt.Errorf("initialize container: %w", err)
+		ctx, cancel := context.WithTimeout(lifeCtx, cfg.ShutdownTimeout)
+		defer cancel()
+		return errors.Join(fmt.Errorf("initialize container: %w", err), closeTelemetry(ctx))
 	}
-	closePool = pool.Close
-
+	signalCtx, stopSignals := signal.NotifyContext(lifeCtx, os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+	app.Positions.Start(lifeCtx)
 	serverErrors := make(chan error, 1)
-
 	go func() {
-		logger.Info(
-			"HTTP server started",
-			"address",
-			cfg.HTTP.Addr,
-		)
-
-		err := server.ListenAndServe()
-
-		if err != nil &&
-			!errors.Is(err, http.ErrServerClosed) {
-			serverErrors <- err
-			return
+		logger.InfoContext(lifeCtx, "HTTP server started", "address", cfg.HTTP.Addr)
+		err := app.Server.ListenAndServe()
+		if errors.Is(err, http.ErrServerClosed) {
+			err = nil
 		}
-
-		serverErrors <- nil
+		serverErrors <- err
 	}()
-
+	var serveErr error
 	select {
-	case serverErr := <-serverErrors:
-		if serverErr != nil {
-			return fmt.Errorf(
-				"serve HTTP: %w",
-				serverErr,
-			)
-		}
-
-		return nil
-
-	case <-appCtx.Done():
-		logger.Info("shutdown signal received")
+	case serveErr = <-serverErrors:
+	case <-signalCtx.Done():
+		logger.InfoContext(lifeCtx, "shutdown signal received")
 	}
-
-	shutdownCtx, cancel := context.WithTimeout(
-		context.Background(),
-		cfg.ShutdownTimeout,
-	)
+	shutdownCtx, cancel := context.WithTimeout(lifeCtx, cfg.ShutdownTimeout)
 	defer cancel()
-
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf(
-			"shutdown HTTP server: %w",
-			err,
-		)
+	shutdownErr := app.Shutdown(shutdownCtx)
+	telemetryErr := closeTelemetry(shutdownCtx)
+	if shutdownErr != nil {
+		logger.ErrorContext(lifeCtx, "shutdown budget exhausted or component failed", "error", shutdownErr)
+	} else {
+		logger.InfoContext(lifeCtx, "service stopped gracefully")
 	}
-
-	if serverErr := <-serverErrors; serverErr != nil {
-		return fmt.Errorf(
-			"HTTP server stopped: %w",
-			serverErr,
-		)
-	}
-
-	logger.Info("service stopped gracefully")
-
-	return nil
+	return errors.Join(serveErr, shutdownErr, telemetryErr)
 }

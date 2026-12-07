@@ -12,6 +12,7 @@ import (
 type Config struct {
 	HTTP            HTTPConfig
 	Database        DatabaseConfig
+	Positions       PositionConfig
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
 }
@@ -34,6 +35,10 @@ type DatabaseConfig struct {
 }
 
 func Load() (Config, error) {
+	positions, err := loadPositions()
+	if err != nil {
+		return Config{}, err
+	}
 	httpAddr, err := requiredString("HTTP_ADDR")
 	if err != nil {
 		return Config{}, err
@@ -112,6 +117,7 @@ func Load() (Config, error) {
 	}
 
 	return Config{
+		Positions: positions,
 		HTTP: HTTPConfig{
 			Addr:              httpAddr,
 			ReadTimeout:       httpReadTimeout,

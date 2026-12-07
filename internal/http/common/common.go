@@ -98,6 +98,15 @@ func TripToAPI(trip trips.Trip) api.Trip {
 	}
 }
 
+func PositionToAPI(p trips.Position) api.TripPosition {
+	return api.TripPosition{
+		Id:          p.ID,
+		TripId:      p.TripID,
+		RecordedAt:  p.RecordedAt,
+		Coordinates: api.Coordinates{Latitude: p.Coordinates.Latitude, Longitude: p.Coordinates.Longitude},
+	}
+}
+
 func WriteJSON(
 	w http.ResponseWriter,
 	status int,

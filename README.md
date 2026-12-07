@@ -538,3 +538,82 @@ Run `make test` for unit tests with race detection and coverage; `make test-inte
 | `OTEL_RESOURCE_ATTRIBUTES` | Additional resource attributes |
 
 The test command reports aggregate coverage for the domain and use-case packages. The integration test uses `DATABASE_URL`, creates its own trip and deletes it during cleanup; the lab migrations must already be applied. Run `make test-integration` after `tripgoctl connect` and `make migrate`.
+
+## Опрос устаревших поездок — лабораторная работа 3
+
+Сервис принимает `POST /api/v1/trips/{tripId}/positions` и возвращает маршрут
+через `GET /api/v1/trips/{tripId}/positions`. Сохранение точки и обновление
+`trips.last_position_at` выполняются в одной транзакции. Для завершённой
+поездки POST возвращает `409 trip_completed`, для отсутствующей —
+`404 trip_not_found`. Некорректные координаты и время дают `400 invalid_request`.
+Маршрут отсортирован по `recorded_at`, затем по `id`; пустой маршрут — `[]`.
+
+Поток фоновой обработки: **сканер → ограниченная очередь → воркеры → Push Service**.
+Сканер одним SQL-запросом выбирает только активные поездки с устаревшей
+координатой; при отсутствии координат используется `started_at`.
+Самые давно молчащие поездки идут первыми.
+
+| Переменная | По умолчанию | Назначение |
+|---|---|---|
+| `POSITION_CHECK_INTERVAL` | `30s` | Период сканирования и повторной постановки |
+| `POSITION_STALE_AFTER` | `60s` | Порог устаревания координат |
+| `POSITION_WORKERS` | `4` | Число постоянно работающих воркеров |
+| `POSITION_QUEUE_SIZE` | `100` | Размер буферизованного канала |
+| `PUSH_HTTP_URL` | Обязательна | Адрес из `.env`, сформированного `tripgoctl connect` |
+| `PUSH_REQUEST_TIMEOUT` | `1s` | Таймаут одной попытки HTTP-вызова |
+| `SHUTDOWN_TIMEOUT` | `10s` в `.env.example` | Общий бюджет остановки сервиса |
+
+Значения проверяются при старте: число воркеров, размер очереди и интервалы
+должны быть положительными. Для этой работы используется `environment.toml`
+с `lab = 3` и компонентом `push`.
+
+При полной очереди сканер не ждёт: увеличивается
+`tripgo.stale_checks{result="dropped"}` и пишется Warn. Поездка остаётся в БД
+и снова попадёт в выборку на следующем тике. Горутин на отдельные поездки нет.
+Повторная постановка уже ожидающей или выполняющейся задачи даёт `duplicate`.
+Время последней отправки отдельно не хранится: повторные попытки инициируются
+следующими тиками сканера.
+
+После успешного коммита координаты ожидающий запрос отменяется. Отменённый
+элемент остаётся в FIFO-канале до извлечения воркером и затем пропускается.
+Сравнение экземпляров задач защищает новую задачу той же поездки от удаления
+старой. Уже начатый HTTP-вызов при поступлении координаты не прерывается.
+Синхронизация сканирования и отмены не позволяет старому снимку SQL-выборки
+снова поставить задачу после завершившейся отмены.
+
+При остановке сначала завершаются HTTP-запросы, затем сканер,
+после него воркеры дорабатывают очередь. По исчерпании общего бюджета
+прерываются исходящие запросы. В конце закрываются клиент и пул БД.
+
+Метрики: `tripgo.positions.saved`, `tripgo.stale_checks`,
+`tripgo.position_requests.queue.size`, `tripgo.position_requests.workers.active`,
+`tripgo.position_requests`, `tripgo.position_requests.duration`.
+У задач воркеров собственные спаны, связанные со сканером через span link.
+
+Запуск и проверки в Linux/WSL:
+
+```bash
+tripgoctl environment start
+tripgoctl connect
+make generate
+make migrate
+make test
+make test-integration
+make lint
+make run
+```
+
+Отправить координату:
+
+```bash
+curl -i -X POST "localhost:8080/api/v1/trips/$TRIP_ID/positions" \
+  -H 'Content-Type: application/json' \
+  -d "{\"coordinates\":{\"latitude\":59.93,\"longitude\":30.33},\"recorded_at\":\"$(date -u +%FT%TZ)\"}"
+curl -sS "localhost:8080/api/v1/trips/$TRIP_ID/positions"
+tripgoctl environment logs push-service
+```
+
+Для нагрузки создать 200 активных поездок, выставить очередь 10 и проверить
+рост `dropped`, ограниченное число занятых воркеров и отзывчивость HTTP API.
+Задержку заглушки можно включить через `$PUSH_ADMIN_URL/admin/behaviour`
+с телом `{"latency_ms":5000}`; после проверки вернуть `{"latency_ms":0}`.

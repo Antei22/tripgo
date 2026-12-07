@@ -25,9 +25,11 @@ type contextHandler struct{ slog.Handler }
 
 func (h contextHandler) Handle(ctx context.Context, record slog.Record) error {
 	sc := trace.SpanContextFromContext(ctx)
+	traceID, spanID := "", ""
 	if sc.IsValid() {
-		record.AddAttrs(slog.String("trace_id", sc.TraceID().String()), slog.String("span_id", sc.SpanID().String()))
+		traceID, spanID = sc.TraceID().String(), sc.SpanID().String()
 	}
+	record.AddAttrs(slog.String("trace_id", traceID), slog.String("span_id", spanID))
 	return h.Handler.Handle(ctx, record)
 }
 

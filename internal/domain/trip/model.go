@@ -12,6 +12,8 @@ type Status string
 const (
 	StatusActive    Status = "active"
 	StatusCompleted Status = "completed"
+
+	nonZeroUUIDReason = "must be a non-zero UUID"
 )
 
 var (
@@ -64,9 +66,9 @@ func (in CreateInput) Validate() error {
 	const outOfRange = "out of range"
 	switch {
 	case in.UserID == uuid.Nil:
-		return &ValidationError{Field: "user_id", Reason: "must be a non-zero UUID"}
+		return &ValidationError{Field: "user_id", Reason: nonZeroUUIDReason}
 	case in.DriverID == uuid.Nil:
-		return &ValidationError{Field: "driver_id", Reason: "must be a non-zero UUID"}
+		return &ValidationError{Field: "driver_id", Reason: nonZeroUUIDReason}
 	case in.Price < 0:
 		return &ValidationError{Field: "price", Reason: "must be non-negative"}
 	case in.StartPoint.Latitude < -90 || in.StartPoint.Latitude > 90:

@@ -19,3 +19,10 @@ type finishService interface {
 	Finish(context.Context, uuid.UUID) (trips.Trip, error)
 }
 type pinger interface{ Ping(context.Context) error }
+
+type createPositionService interface {
+	Create(context.Context, trips.PositionInput) (trips.Position, error)
+}
+type listPositionsService interface {
+	List(context.Context, uuid.UUID) ([]trips.Position, error)
+}

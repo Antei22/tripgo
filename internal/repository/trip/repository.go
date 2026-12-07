@@ -32,6 +32,7 @@ var tripColumns = []string{
 	"status",
 	"started_at",
 	"finished_at",
+	"last_position_at",
 }
 
 type Repository struct {
@@ -237,6 +238,7 @@ func scanTrip(row rowScanner) (domain.Trip, error) {
 	var trip domain.Trip
 	var status string
 	var finishedAt pgtype.Timestamptz
+	var lastPositionAt pgtype.Timestamptz
 
 	err := row.Scan(
 		&trip.ID,
@@ -250,12 +252,16 @@ func scanTrip(row rowScanner) (domain.Trip, error) {
 		&status,
 		&trip.StartedAt,
 		&finishedAt,
+		&lastPositionAt,
 	)
 	if err != nil {
 		return domain.Trip{}, err
 	}
 
 	trip.Status = domain.Status(status)
+	if lastPositionAt.Valid {
+		trip.LastPositionAt = &lastPositionAt.Time
+	}
 
 	if finishedAt.Valid {
 		value := finishedAt.Time

@@ -20,9 +20,13 @@ import (
 	"github.com/antei22/tripgo/internal/httpserver"
 )
 
+const (
+	invalidRequest = "invalid_request"
+	tripNotFound   = "trip_not_found"
+)
+
 func TestHandlers(t *testing.T) {
 	const tripsPath = "/api/v1/trips"
-	const invalidRequest = "invalid_request"
 	id := uuid.New()
 	driver := uuid.New()
 	user := uuid.New()
@@ -45,7 +49,7 @@ func TestHandlers(t *testing.T) {
 		{"busy", http.MethodPost, tripsPath, valid, 409, "driver_busy", func(c *MockcreateService, g *MockgetService, f *MockfinishService) {
 			c.EXPECT().Create(gomock.Any(), gomock.Any()).Return(domain.Trip{}, domain.ErrDriverBusy)
 		}},
-		{"missing", http.MethodGet, "/api/v1/trips/" + id.String(), "", 404, "trip_not_found", func(c *MockcreateService, g *MockgetService, f *MockfinishService) {
+		{"missing", http.MethodGet, "/api/v1/trips/" + id.String(), "", 404, tripNotFound, func(c *MockcreateService, g *MockgetService, f *MockfinishService) {
 			g.EXPECT().Get(gomock.Any(), id).Return(domain.Trip{}, domain.ErrTripNotFound)
 		}},
 		{"finish", http.MethodPost, "/api/v1/trips/" + id.String() + "/finish", "", 200, "", func(c *MockcreateService, g *MockgetService, f *MockfinishService) {
@@ -66,7 +70,7 @@ func TestHandlers(t *testing.T) {
 			finisher := NewMockfinishService(ctrl)
 			ping := NewMockpinger(ctrl)
 			tt.setup(creator, getter, finisher)
-			h := httpserver.NewRouter(httpserver.NewHandler(creator, getter, finisher, ping, time.Second, slog.New(slog.NewJSONHandler(io.Discard, nil))))
+			h := httpserver.NewRouter(httpserver.NewHandler(creator, getter, finisher, NewMockcreatePositionService(ctrl), NewMocklistPositionsService(ctrl), ping, time.Second, slog.New(slog.NewJSONHandler(io.Discard, nil))))
 			req := httptest.NewRequest(tt.method, tt.path, bytes.NewBufferString(tt.body))
 			req.Header.Set("Content-Type", "application/json")
 			rr := httptest.NewRecorder()

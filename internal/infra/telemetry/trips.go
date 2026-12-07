@@ -11,13 +11,13 @@ import (
 )
 
 // RegisterActiveTrips observes persisted state, including trips created before restart.
-func RegisterActiveTrips(pool *pgxpool.Pool, timeout time.Duration) error {
+func RegisterActiveTrips(pool *pgxpool.Pool, timeout time.Duration) (func() error, error) {
 	meter := otel.Meter("trip-service/trips")
 	gauge, err := meter.Int64ObservableGauge("tripgo.trips.active", metric.WithUnit("{trip}"))
 	if err != nil {
-		return fmt.Errorf("create active trips gauge: %w", err)
+		return nil, fmt.Errorf("create active trips gauge: %w", err)
 	}
-	_, err = meter.RegisterCallback(func(ctx context.Context, observer metric.Observer) error {
+	registration, err := meter.RegisterCallback(func(ctx context.Context, observer metric.Observer) error {
 		queryCtx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 		var count int64
@@ -28,7 +28,7 @@ func RegisterActiveTrips(pool *pgxpool.Pool, timeout time.Duration) error {
 		return nil
 	}, gauge)
 	if err != nil {
-		return fmt.Errorf("register active trips gauge: %w", err)
+		return nil, fmt.Errorf("register active trips gauge: %w", err)
 	}
-	return nil
+	return registration.Unregister, nil
 }
