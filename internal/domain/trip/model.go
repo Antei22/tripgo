@@ -2,6 +2,7 @@ package trip
 
 import (
 	"errors"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -71,14 +72,18 @@ func (in CreateInput) Validate() error {
 		return &ValidationError{Field: "driver_id", Reason: nonZeroUUIDReason}
 	case in.Price < 0:
 		return &ValidationError{Field: "price", Reason: "must be non-negative"}
-	case in.StartPoint.Latitude < -90 || in.StartPoint.Latitude > 90:
+	case !finiteRange(in.StartPoint.Latitude, -90, 90):
 		return &ValidationError{Field: "start_point.latitude", Reason: outOfRange}
-	case in.StartPoint.Longitude < -180 || in.StartPoint.Longitude > 180:
+	case !finiteRange(in.StartPoint.Longitude, -180, 180):
 		return &ValidationError{Field: "start_point.longitude", Reason: outOfRange}
-	case in.EndPoint.Latitude < -90 || in.EndPoint.Latitude > 90:
+	case !finiteRange(in.EndPoint.Latitude, -90, 90):
 		return &ValidationError{Field: "end_point.latitude", Reason: outOfRange}
-	case in.EndPoint.Longitude < -180 || in.EndPoint.Longitude > 180:
+	case !finiteRange(in.EndPoint.Longitude, -180, 180):
 		return &ValidationError{Field: "end_point.longitude", Reason: outOfRange}
 	}
 	return nil
+}
+
+func finiteRange(value, low, high float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0) && value >= low && value <= high
 }

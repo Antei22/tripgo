@@ -10,6 +10,8 @@ import (
 )
 
 type Config struct {
+	GRPCAddr        string
+	Messaging       MessagingConfig
 	HTTP            HTTPConfig
 	Database        DatabaseConfig
 	Positions       PositionConfig
@@ -35,6 +37,14 @@ type DatabaseConfig struct {
 }
 
 func Load() (Config, error) {
+	grpcAddr, err := requiredString("GRPC_ADDR")
+	if err != nil {
+		return Config{}, err
+	}
+	messaging, err := loadMessaging()
+	if err != nil {
+		return Config{}, err
+	}
 	positions, err := loadPositions()
 	if err != nil {
 		return Config{}, err
@@ -117,6 +127,8 @@ func Load() (Config, error) {
 	}
 
 	return Config{
+		GRPCAddr:  grpcAddr,
+		Messaging: messaging,
 		Positions: positions,
 		HTTP: HTTPConfig{
 			Addr:              httpAddr,

@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	"google.golang.org/grpc"
+
 	"github.com/antei22/tripgo/internal/config"
 	"github.com/antei22/tripgo/internal/container"
 	"github.com/antei22/tripgo/internal/infra/telemetry"
@@ -43,7 +45,16 @@ func run() error {
 	signalCtx, stopSignals := signal.NotifyContext(lifeCtx, os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
 	app.Positions.Start(lifeCtx)
-	serverErrors := make(chan error, 1)
+	app.Commands.Start(lifeCtx)
+	serverErrors := make(chan error, 2)
+	go func() {
+		logger.InfoContext(lifeCtx, "gRPC server started", "address", cfg.GRPCAddr)
+		err := app.GRPC.Serve(app.GRPCListener)
+		if errors.Is(err, grpc.ErrServerStopped) {
+			err = nil
+		}
+		serverErrors <- err
+	}()
 	go func() {
 		logger.InfoContext(lifeCtx, "HTTP server started", "address", cfg.HTTP.Addr)
 		err := app.Server.ListenAndServe()

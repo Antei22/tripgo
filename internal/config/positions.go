@@ -12,14 +12,14 @@ type PositionConfig struct {
 	StaleAfter     time.Duration
 	Workers        int
 	QueueSize      int
-	PushURL        string
+	PushGRPCAddr   string
 	RequestTimeout time.Duration
 }
 
 func loadPositions() (PositionConfig, error) {
 	var cfg PositionConfig
 	var err error
-	cfg.PushURL, err = requiredString("PUSH_HTTP_URL")
+	cfg.PushGRPCAddr, err = requiredString("PUSH_GRPC_ADDR")
 	if err != nil {
 		return cfg, err
 	}

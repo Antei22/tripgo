@@ -9,6 +9,7 @@ GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v
 
 generate:
 	go tool oapi-codegen --config oapi-codegen.yaml contracts/openapi/trip-service.openapi.yaml
+	go run ./scripts/protogen
 	go generate ./...
 
 migrate:
@@ -32,7 +33,7 @@ test:
 	  go tool cover -func="$$coverage" | tail -n 1
 
 test-integration:
-	go test -race -tags=integration ./internal/repository/...
+	go test -race -tags=integration ./internal/repository/... ./internal/consumer/...
 
 lint:
 	$(GOLANGCI_LINT) run ./...
